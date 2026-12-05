@@ -17,13 +17,36 @@ exports[`DateTimePicker given a component for android / iOS renders a component 
 
 exports[`DateTimePicker namedExports have the expected shape 1`] = `
 {
+  "DateDraftSession": [Function],
+  "DateDraftStore": [Function],
   "DateTimePickerAndroid": {
     "dismiss": [Function],
     "open": [Function],
   },
+  "calendarDayKeyToDate": [Function],
+  "clampDateToRange": [Function],
   "createDateTimeSetEvtParams": [Function],
   "createDismissEvtParams": [Function],
+  "createDraftStore": [Function],
   "createNeutralEvtParams": [Function],
+  "createSessionId": [Function],
   "default": [Function],
+  "defaultDateDraftStore": DateDraftStore {
+    "_listeners": Map {},
+    "_now": [Function],
+    "_snapshots": Map {},
+    "_storage": null,
+    "_storagePrefix": "rn-datetimepicker:draft:",
+  },
+  "getCalendarDateParts": [Function],
+  "getCalendarDayKey": [Function],
+  "getZoneOffsetMinutes": [Function],
+  "isValidDate": [Function],
+  "parseCalendarDayKey": [Function],
+  "parseDateInput": [Function],
+  "parseDraftRecord": [Function],
+  "parseRangeBounds": [Function],
+  "resolveDraftValue": [Function],
+  "useDateDraft": [Function],
 }
 `;

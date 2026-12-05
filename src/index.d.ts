@@ -275,3 +275,239 @@ declare const RNDateTimePicker: FC<
 
 export default RNDateTimePicker;
 export const DateTimePickerAndroid: typeof DateTimePickerAndroidType;
+
+/**
+ * Resilient date-draft state helpers.
+ *
+ * These implement the five draft guarantees: restore an in-progress
+ * selection after interruption, isolate concurrent picker sessions on the
+ * same draft, clamp values when the allowed range shrinks, keep calendar days
+ * stable across timezone changes, and reject unreadable persisted values.
+ */
+
+export type ClampReason = 'below-minimum' | 'above-maximum';
+
+export interface CalendarParts {
+  year: number;
+  month: number;
+  day: number;
+}
+
+export interface TimeZoneHint {
+  timeZoneName?: string | null;
+  timeZoneOffsetInMinutes?: number | null;
+}
+
+export type DateInput = Date | number | string | object | null | undefined;
+
+export interface ResolveDraftOptions extends TimeZoneHint {
+  minimumDate?: DateInput;
+  maximumDate?: DateInput;
+  fallback?: DateInput;
+  now?: () => number;
+}
+
+export interface ResolvedDraft {
+  value: Date;
+  dayKey: string;
+  readable: boolean;
+  usedFallback: boolean;
+  clamped: boolean;
+  clampReason: ClampReason | null;
+}
+
+export type DraftKind = 'draft' | 'committed' | 'restored';
+
+export interface DraftSnapshot {
+  key: string;
+  sessionId: string;
+  value: Date;
+  dayKey: string;
+  revision: number;
+  kind: DraftKind;
+  updatedAt: number;
+  clamped: boolean;
+  clampReason: ClampReason | null;
+}
+
+export interface DraftStorage {
+  getItem: (key: string) => string | null | undefined;
+  setItem: (key: string, value: string) => void;
+  removeItem?: (key: string) => void;
+}
+
+export interface DraftStoreOptions {
+  storage?: DraftStorage | null;
+  storagePrefix?: string;
+  now?: () => number;
+}
+
+export interface DateDraftSessionOptions extends TimeZoneHint {
+  initialValue?: DateInput;
+  minimumDate?: DateInput;
+  maximumDate?: DateInput;
+  sessionId?: string;
+  adoptStoredDraft?: boolean;
+}
+
+export interface DraftPeek {
+  value: Date;
+  dayKey: string;
+  revision: number;
+  clamped: boolean;
+  clampReason: ClampReason | null;
+  initializedFromStored: boolean;
+}
+
+export type SessionUpdateResult =
+  | {
+      ok: true;
+      value: Date;
+      dayKey: string;
+      revision: number;
+      clamped: boolean;
+      clampReason: ClampReason | null;
+    }
+  | {ok: false; reason: 'session-inactive'};
+
+export type SessionCommitResult =
+  | {
+      ok: true;
+      value: Date;
+      dayKey: string;
+      revision: number;
+      clamped: boolean;
+      clampReason: ClampReason | null;
+      snapshot: DraftSnapshot;
+    }
+  | {ok: false; reason: 'session-inactive'};
+
+export function createSessionId(): string;
+export function isValidDate(value: unknown): value is Date;
+export function parseCalendarDayKey(key: unknown): CalendarParts | null;
+export function getCalendarDateParts(
+  date: Date,
+  hint?: TimeZoneHint | null,
+): CalendarParts;
+export function getCalendarDayKey(date: Date, hint?: TimeZoneHint | null): string;
+export function getZoneOffsetMinutes(
+  date: Date,
+  timeZoneName: string,
+): number | null;
+export function calendarDayKeyToDate(
+  key: string,
+  hint?: TimeZoneHint | null,
+): Date | null;
+export function parseDateInput(input: unknown): Date | null;
+export function parseDraftRecord(
+  raw: unknown,
+  hint?: TimeZoneHint | null,
+): Date | null;
+export function parseRangeBounds(range?: {
+  minimumDate?: unknown;
+  maximumDate?: unknown;
+} | null): {minimum: Date | null; maximum: Date | null};
+export function clampDateToRange(
+  date: Date,
+  range?: {minimumDate?: unknown; maximumDate?: unknown} | null,
+): {value: Date; clamped: boolean; reason: ClampReason | null};
+export function resolveDraftValue(
+  input: unknown,
+  options?: ResolveDraftOptions | null,
+): ResolvedDraft;
+
+export class DateDraftStore {
+  constructor(options?: DraftStoreOptions);
+  getSnapshot(key: string): DraftSnapshot | null;
+  subscribe(
+    key: string,
+    listener: (snapshot: DraftSnapshot | null) => void,
+  ): () => void;
+  clear(key: string): void;
+  publish(
+    session: DateDraftSession,
+    resolved: ResolvedDraft,
+    kind: DraftKind,
+  ): DraftSnapshot;
+  openSession(
+    key: string,
+    options?: DateDraftSessionOptions,
+  ): DateDraftSession;
+}
+
+export function createDraftStore(options?: DraftStoreOptions): DateDraftStore;
+export const defaultDateDraftStore: DateDraftStore;
+
+export class DateDraftSession {
+  key: string;
+  sessionId: string;
+  readonly active: boolean;
+  readonly revision: number;
+  constructor(
+    store: DateDraftStore,
+    key: string,
+    options?: DateDraftSessionOptions,
+  );
+  getValue(): Date;
+  get dayKey(): string;
+  peek(): DraftPeek;
+  update(input: unknown): SessionUpdateResult;
+  commit(input?: unknown): SessionCommitResult;
+  renormalize(next?: DateDraftSessionOptions): DraftPeek;
+  close(): void;
+}
+
+export type DateDraftStatus =
+  | 'ready'
+  | 'restored'
+  | 'selecting'
+  | 'clamped'
+  | 'committed'
+  | 'invalid-fallback';
+
+export interface DateDraftState {
+  value: Date;
+  dayKey: string;
+  revision: number;
+  clamped: boolean;
+  clampReason: ClampReason | null;
+  status: DateDraftStatus;
+}
+
+export interface UseDateDraftOptions {
+  draftKey?: string;
+  value?: Date | null;
+  persistedDraft?: unknown;
+  fallbackValue?: Date | null;
+  minimumDate?: Date | null;
+  maximumDate?: Date | null;
+  timeZoneName?: string | null;
+  timeZoneOffsetInMinutes?: number | null;
+  storage?: DraftStorage | null;
+  store?: DateDraftStore | null;
+  onValueChange?: (event: unknown, date: Date) => void;
+  onCommit?: (result: SessionCommitResult, state: DateDraftState) => void;
+  onInvalidDraft?: (raw: unknown) => void;
+  subscribeAppState?: boolean;
+}
+
+export interface UseDateDraftResult {
+  value: Date;
+  dayKey: string;
+  revision: number;
+  clamped: boolean;
+  clampReason: ClampReason | null;
+  status: DateDraftStatus;
+  sessionId: string;
+  onValueChange: (eventOrDate: unknown, maybeDate?: Date) => Date;
+  handleChange: (input: unknown) => Date;
+  commit: (input?: unknown) => SessionCommitResult;
+  reset: (next?: unknown) => Date;
+  restore: () => Date;
+  pickerProps: {
+    value: Date;
+    onValueChange: (eventOrDate: unknown, maybeDate?: Date) => Date;
+  };
+}
+
+export function useDateDraft(options: UseDateDraftOptions): UseDateDraftResult;

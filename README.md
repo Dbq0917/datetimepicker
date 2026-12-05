@@ -236,6 +236,20 @@ export const App = () => {
 
 </details>
 
+### Resilient date drafts
+
+Date selection in real apps is often interrupted: the app is backgrounded mid-scroll, the same draft is open on two pages, the allowed range shrinks after an old draft was saved, the device timezone changes, or a persisted draft can no longer be parsed. The package ships a small behavior layer for these cases:
+
+- `useDateDraft({draftKey, persistedDraft, minimumDate, maximumDate, timeZoneName, ...})` returns a always-valid, in-range `value` and a drop-in `onValueChange`; every wheel change is kept as the draft, so returning from background or remounting restores the last chosen day.
+- Each hook/session has its own working value and generation; a closed session cannot commit a stale result, so two pages editing one draft cannot cross or overwrite each other.
+- Values are clamped to `minimumDate`/`maximumDate` on every change and when bounds shrink; the native picker receives a normalized date.
+- Date-only drafts use stable `YYYY-MM-DD` calendar keys in the effective timezone, so a timezone change does not shift the selected day.
+- Unreadable persisted records are rejected and fall back to a valid date (`onInvalidDraft` is called) instead of being passed to the picker.
+
+The Android imperative API also serializes concurrent `open` calls per picker kind and guards each result with a session token, preventing crossed callbacks when two pickers are open at once.
+
+See [`docs/date-drafts.md`](docs/date-drafts.md) for the full API and examples. The behavior is covered by `test/dateDraft.test.js` and `test/androidPickerCoordinator.test.js`.
+
 ## Localization note
 
 By localization, we refer to the language (names of months and days), as well as order in which date can be presented in a picker (month/day vs. day/month) and 12 / 24 hour-format.

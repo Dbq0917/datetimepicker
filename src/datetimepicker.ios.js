@@ -15,6 +15,7 @@ import {
   sharedPropsValidation,
   warnIfOnChangeIsUsed,
 } from './utils';
+import {resolveDraftValue} from './dateDraft';
 import {
   IOS_DISPLAY,
   EVENT_TYPE_SET,
@@ -77,19 +78,32 @@ export default function Picker({
   warnIfOnChangeIsUsed(onChange);
 
   const display = getDisplaySafe(providedDisplay);
+  const rangeOptions = {
+    minimumDate,
+    maximumDate,
+    timeZoneName,
+    timeZoneOffsetInMinutes,
+  };
+  // The controlled value can lag behind a range shrink (an older draft may
+  // fall outside the new bounds). Normalize before handing the instant to the
+  // native picker so it never displays a disallowed date.
+  const safeValue = resolveDraftValue(value, rangeOptions).value;
 
   const _onChange = (event: NativeEventIOS) => {
     const timestamp = event.nativeEvent.timestamp;
     const date = timestamp !== undefined ? new Date(timestamp) : undefined;
+    const normalizedDate = date
+      ? resolveDraftValue(date, rangeOptions).value
+      : undefined;
 
-    if (onValueChange && date) {
-      onValueChange(event, date);
+    if (onValueChange && normalizedDate) {
+      onValueChange(event, normalizedDate);
     } else if (onChange) {
       const unifiedEvent: DateTimePickerEvent = {
         ...event,
         type: EVENT_TYPE_SET,
       };
-      onChange(unifiedEvent, date);
+      onChange(unifiedEvent, normalizedDate);
     }
   };
 
@@ -114,7 +128,7 @@ export default function Picker({
   return (
     <RNDateTimePicker
       {...other}
-      date={dateToMilliseconds(value)}
+      date={dateToMilliseconds(safeValue)}
       locale={locale !== null && locale !== '' ? locale : undefined}
       maximumDate={dateToMilliseconds(maximumDate)}
       minimumDate={dateToMilliseconds(minimumDate)}
